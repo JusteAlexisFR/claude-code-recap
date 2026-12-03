@@ -1,0 +1,7 @@
+demo-out/
+__pycache__/
+*.pyc
+conversations.json
+real-out/
+docs/
+.claude/

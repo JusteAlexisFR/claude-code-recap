@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Code Recap</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0b0b0f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow:hidden}
+#app{height:100%;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:min(440px,100vw);height:min(820px,100vh);border-radius:22px;overflow:hidden;background:#111;box-shadow:0 20px 80px #000a;user-select:none}
+@media(max-width:480px){#stage{border-radius:0}}
+.slide{position:absolute;inset:0;padding:74px 30px 54px;display:flex;flex-direction:column;justify-content:center;opacity:0;pointer-events:none;transform:scale(.97);transition:opacity .35s,transform .35s}
+.slide.on{opacity:1;transform:none}
+.kicker{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin-bottom:14px;font-weight:600}
+.big{font-size:84px;line-height:.95;font-weight:900;letter-spacing:-.04em}
+.big.mid{font-size:62px}
+h1{font-size:46px;line-height:1.02;letter-spacing:-.03em;font-weight:900}
+h1.sm{font-size:36px}
+.txt{font-size:20px;line-height:1.35;margin-top:18px;font-weight:500}
+.sub{font-size:15px;opacity:.8;margin-top:14px;line-height:1.4}
+.emoji{font-size:64px;margin-bottom:10px}
+.bars{display:flex;flex-direction:column;gap:11px;margin-top:22px}
+.row{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;font-size:16px;font-weight:600}
+.row .n{opacity:.7;font-weight:800}
+.track{height:34px;border-radius:9px;background:#ffffff22;position:relative;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:#ffffff45;border-radius:9px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.lbl{position:absolute;left:11px;right:8px;top:0;bottom:0;display:flex;align-items:center;color:#fff;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2}
+.row .v{font-variant-numeric:tabular-nums;opacity:.9}
+.chart{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:26px}
+.chart i{flex:1;background:#ffffffcc;border-radius:4px 4px 0 0;height:0;transition:height .9s cubic-bezier(.2,.8,.2,1)}
+.chart i.pk{background:#fff;box-shadow:0 0 18px #fff9}
+.axis{display:flex;justify-content:space-between;font-size:12px;opacity:.7;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.chip{background:#ffffff26;border:1px solid #ffffff44;padding:8px 14px;border-radius:99px;font-weight:700;font-size:17px}
+.chip small{opacity:.7;font-weight:600;margin-left:6px}
+.card{background:#00000030;border:1px solid #ffffff30;border-radius:22px;padding:26px 22px;text-align:center;backdrop-filter:blur(6px)}
+.card .emoji{font-size:80px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px;text-align:left}
+.grid div{background:#ffffff1c;border-radius:14px;padding:12px}
+.grid b{display:block;font-size:24px;letter-spacing:-.02em}
+.grid span{font-size:12px;opacity:.75}
+#progress{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:4px;z-index:5}
+#progress i{flex:1;height:3px;border-radius:2px;background:#ffffff40;overflow:hidden}
+#progress i b{display:block;height:100%;width:0;background:#fff}
+#progress i.done b{width:100%}
+#brand{position:absolute;top:26px;left:20px;font-size:13px;font-weight:800;letter-spacing:.04em;z-index:5;opacity:.9}
+#nav{position:absolute;inset:0;display:flex;z-index:4}
+#nav div{flex:1}#nav div:first-child{flex:.35}
+.btn{margin-top:22px;display:inline-block;padding:13px 20px;border-radius:99px;background:#fff;color:#111;font-weight:800;font-size:16px;border:0;cursor:pointer;position:relative;z-index:6}
+.pop{animation:pop .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.slide.on .rise{animation:rise .6s .1s both}
+.slide.on .rise2{animation:rise .6s .35s both}
+.slide.on .rise3{animation:rise .6s .6s both}
+@keyframes rise{from{transform:translateY(22px);opacity:0}to{transform:none;opacity:1}}
+</style>
+</head>
+<body>
+<div id="app"><div id="stage">
+  <div id="progress"></div><div id="brand">✺ CLAUDE CODE RECAP</div>
+  <div id="slides"></div>
+  <div id="nav"><div id="prev"></div><div id="next"></div></div>
+</div></div>
+<script>
+const D = /*__DATA__*/null;
+const $ = (s, r=document) => r.querySelector(s);
+const nf = n => Number(n).toLocaleString('en-US');
+const compact = n => n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'K':nf(n);
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const g=(a,b)=>`linear-gradient(160deg,${a},${b})`;
+const bars = (items, fmt=v=>nf(v)) => {
+  const max = Math.max(...items.map(i=>i[1]),1);
+  return `<div class="bars">${items.map((it,i)=>`<div class="row"><span class="n">${i+1}</span><div class="track"><div class="fill" data-w="${Math.max(6,it[1]/max*100)}"></div><span class="lbl">${esc(it[0])}</span></div><span class="v">${fmt(it[1])}</span></div>`).join('')}</div>`;
+};
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+const modelName = m => m.replace(/^claude-/,'').split('-').map(p=>/^\d/.test(p)?p:p[0].toUpperCase()+p.slice(1)).join(' ').replace(/ (\d) (\d)/,' $1.$2');
+const plural = (n, w) => n===1 ? w : w+'s';
+const t = D.tokens, out = t.output||0;
+const hoursTxt = D.active_hours;
+const ph = D.peak_hour, h12 = h => (h%12||12)+(h%24<12?' AM':' PM'), phLbl = h12(ph)+' – '+h12(ph+1);
+const wd = D.weekdays.indexOf(Math.max(...D.weekdays));
+const bd = new Date(D.busiest_day[0]+'T12:00:00');
+const quip = (n, arr) => arr.find(([lim])=>n<lim)[1];
+const dur = m => m>=60 ? Math.floor(m/60)+' h '+(m%60)+' min' : m+' min';
+
+const slides = [];
+// 1 intro
+slides.push({bg:g('#d97757','#7a2e8f'), html:`
+  <div class="emoji pop">✺</div>
+  <div class="kicker rise">${D.name?esc(D.name)+' · ':''}${D.year}</div>
+  <h1 class="rise">Claude Code<br>Recap ${D.year}</h1>
+  <p class="txt rise2">We quietly looked at everything you did with Claude. Brace yourself, it's a little embarrassing.</p>
+  <p class="sub rise3">Tap to continue →</p>`});
+// 2 time
+slides.push({bg:g('#1f6feb','#0a2a66'), html:`
+  <div class="kicker rise">Time spent together</div>
+  <div class="big pop" data-count="${hoursTxt}" data-dec="1">0</div>
+  <h1 class="rise2" style="margin-top:8px">active hours</h1>
+  <p class="txt rise3">${quip(hoursTxt,[[5,'A little story just beginning.'],[24,'A whole day. Without a lunch break.'],[100,'Enough to watch the entire Lord of the Rings trilogy, extended editions, 9 times.'],[1e9,'Claude is officially your roommate.']])}</p>
+  <p class="sub rise3">Across ${nf(D.active_days)} active ${plural(D.active_days,'day')} and ${nf(D.sessions)} ${plural(D.sessions,'session')}. Longest one: ${dur(D.longest_session_min)} straight.</p>`});
+// 3 messages
+slides.push({bg:g('#0f9d58','#064e3b'), html:`
+  <div class="kicker rise">You wrote</div>
+  <div class="big pop" data-count="${D.prompts}">0</div>
+  <h1 class="rise2" style="margin-top:8px">${plural(D.prompts,'message')}</h1>
+  <p class="txt rise3">Claude answered ${nf(D.assistant_messages)} times${D.subagent_messages?`, and sent its little sub-agents off on ${nf(D.subagent_messages)} errands behind your back`:''}.</p>
+  <p class="sub rise3">Average message: ${nf(D.avg_prompt_chars)} characters. Record: ${nf(D.longest_prompt_chars)}${D.longest_prompt_chars>2000?' (a novel, honestly)':''}.</p>`});
+// 4 tokens
+slides.push({bg:g('#8e24aa','#311b92'), html:`
+  <div class="kicker rise">What Claude wrote for you</div>
+  <div class="big mid pop">${compact(out)}</div>
+  <h1 class="rise2" style="margin-top:8px">tokens of replies</h1>
+  <p class="txt rise3">${D.novels>=1?`That's about ${D.novels.toFixed(1)} novels of 300 pages.`:`That's about ${Math.round(D.novels*300)} pages of a novel.`} You just didn't have to proofread them.</p>
+  <p class="sub rise3">It read ${compact((t.input||0)+(t.cache_read||0)+(t.cache_write||0))} tokens on your side${D.thinking_tokens?`, and silently thought for ${compact(D.thinking_tokens)} tokens`:''}.</p>`});
+// 5 tools
+if (D.tools.length) slides.push({bg:g('#ff7a18','#af002d'), html:`
+  <div class="kicker rise">Its favorite tools</div>
+  <h1 class="rise">${esc(D.tools[0][0])}<br>on top</h1>
+  <p class="sub rise2">${nf(D.tool_calls)} tool calls in total${D.web_requests?`, including ${nf(D.web_requests)} web lookups`:''}.</p>
+  ${bars(D.tools.slice(0,5))}`});
+// 6 models
+if (D.models.length) slides.push({bg:g('#00acc1','#00363d'), html:`
+  <div class="kicker rise">Your go-to model</div>
+  <h1 class="rise">${esc(modelName(D.models[0][0]))}</h1>
+  <p class="txt rise2">${D.models.length>1?`You still cheated with ${D.models.length-1} other${D.models.length>2?'s':''}.`:'Loyal to the end. Respect.'}</p>
+  ${bars(D.models.slice(0,4).map(m=>[modelName(m[0]),m[1]]))}`});
+// 7 rhythm
+const hmax = Math.max(...D.hours);
+slides.push({bg:g('#283593','#000'), html:`
+  <div class="kicker rise">Your rhythm</div>
+  <h1 class="rise sm">Your golden hour: ${phLbl}</h1>
+  <div class="chart rise2">${D.hours.map((h,i)=>`<i class="${i===ph?'pk':''}" data-h="${Math.max(3,h/hmax*100)}"></i>`).join('')}</div>
+  <div class="axis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
+  <p class="txt rise3">${D.night_share>=15?`${D.night_share}% of your activity happens between midnight and 6 AM. Get some sleep, Claude isn't going anywhere.`:ph>=5&&ph<12?'More of a morning person. Organized people are scary.':ph>=12&&ph<19?'A proper afternoon rhythm. Reasonable.':'At night, anything is possible.'}</p>
+  <p class="sub rise3">Favorite day: ${DAYS[wd]}.</p>`});
+// 8 streak
+slides.push({bg:g('#e65100','#4a148c'), html:`
+  <div class="emoji pop">🔥</div>
+  <div class="kicker rise">Your best streak</div>
+  <div class="big pop" data-count="${D.best_streak}">0</div>
+  <h1 class="rise2" style="margin-top:8px">${plural(D.best_streak,'day')} in a row</h1>
+  <p class="txt rise3">Your biggest day: ${MONTHS[bd.getMonth()]} ${bd.getDate()}, with ${nf(D.busiest_day[1])} exchanges. Something happened that day.</p>`});
+// 9 favorite words
+if (D.words.length) slides.push({bg:g('#00796b','#1a237e'), html:`
+  <div class="kicker rise">Your signature words</div>
+  <h1 class="rise sm">You say “${esc(D.words[0][0])}” a lot.</h1>
+  <div class="chips rise2">${D.words.map(w=>`<span class="chip">${esc(w[0])}<small>${nf(w[1])}×</small></span>`).join('')}</div>
+  <p class="sub rise3">You asked ${nf(D.questions)} questions and mentioned bugs ${nf(D.bugs)} times.</p>`});
+// 10 filler words
+if (D.prompt_words > 0) {
+  const ft = D.filler_total, fw = D.filler_words;
+  slides.push({bg:g('#c2185b','#311b92'), html:`
+  <div class="kicker rise">Words Claude didn't need</div>
+  <div class="big pop" data-count="${ft}">0</div>
+  <h1 class="rise2 sm" style="margin-top:8px">filler ${plural(ft,'phrase')}</h1>
+  <p class="txt rise3">${ft===0?'Not one “please”, not one “thank you”. Ruthlessly efficient. Claude respects it (a little fearfully).':`${D.filler_pct}% of your words were politeness and padding. ${D.filler_pct>=4?'Claude is touched, but also a little concerned for your time.':D.filler_pct>=1.5?'A healthy dose of manners.':'Short and direct. Nicely done.'}`}</p>
+  ${ft?bars(D.fillers.slice(0,5)):''}
+  ${ft?`<p class="sub rise3">≈ ${nf(D.filler_tokens)} tokens you could have saved. Claude would have understood anyway. It's a machine. But keep being nice, just in case.</p>`:''}`});
+}
+// 11 projects
+if (D.projects.length) slides.push({bg:g('#5e35b1','#ad1457'), html:`
+  <div class="kicker rise">Your worksites</div>
+  <h1 class="rise sm">Where you struggled the most (affectionately)</h1>
+  ${bars(D.projects.slice(0,5))}`});
+// 12 persona
+slides.push({bg:g('#d97757','#1b1b2f'), html:`
+  <div class="kicker rise">Your ${D.year} profile</div>
+  <div class="card pop">
+    <div class="emoji">${D.persona.emoji}</div>
+    <h1 class="sm">${esc(D.persona.name)}</h1>
+    <p class="txt" style="font-size:17px">${esc(D.persona.text)}</p>
+    <div class="grid">
+      <div><b>${nf(D.active_hours)} h</b><span>active</span></div>
+      <div><b>${nf(D.prompts)}</b><span>messages</span></div>
+      <div><b>${D.best_streak} d</b><span>best streak</span></div>
+      <div><b>${compact(out)}</b><span>tokens received</span></div>
+    </div>
+  </div>
+  <div><button class="btn" id="again">↻ Replay</button></div>`});
+
+// render
+const host = $('#slides'), prog = $('#progress'), stage = $('#stage');
+slides.forEach((s,i)=>{
+  const el = document.createElement('section'); el.className='slide'; el.style.background=s.bg; el.innerHTML=s.html; host.appendChild(el);
+  const p = document.createElement('i'); p.innerHTML='<b></b>'; prog.appendChild(p);
+});
+let cur = -1;
+function countUp(el){
+  const to = parseFloat(el.dataset.count), dec = +(el.dataset.dec||0), t0 = performance.now();
+  (function f(now){const k=Math.min(1,(now-t0)/1100), v=to*(1-Math.pow(1-k,3)); el.textContent=dec?v.toFixed(dec):nf(Math.round(v)); if(k<1)requestAnimationFrame(f);})(t0);
+}
+function go(n){
+  n = Math.max(0, Math.min(slides.length-1, n)); if(n===cur) return;
+  cur = n;
+  $('#nav').style.right = n===slides.length-1 ? '60%' : '0';
+  [...host.children].forEach((el,i)=>{ el.classList.toggle('on', i===n); });
+  [...prog.children].forEach((p,i)=>p.classList.toggle('done', i<n));
+  const el = host.children[n];
+  el.querySelectorAll('[data-count]').forEach(countUp);
+  el.querySelectorAll('.fill').forEach(f=>{f.style.width='0'; setTimeout(()=>f.style.width=f.dataset.w+'%',150)});
+  el.querySelectorAll('.chart i').forEach((b,i)=>{b.style.height='0'; setTimeout(()=>b.style.height=b.dataset.h+'%',150+i*25)});
+}
+$('#prev').onclick=()=>go(cur-1); $('#next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{ if(['ArrowRight',' ','Enter'].includes(e.key)) go(cur+1); if(e.key==='ArrowLeft') go(cur-1); });
+let sx=null; stage.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+stage.addEventListener('touchend',e=>{ if(sx==null)return; const d=e.changedTouches[0].clientX-sx; if(Math.abs(d)>50) go(cur+(d<0?1:-1)); sx=null; });
+document.addEventListener('click',e=>{ if(e.target.id==='again'){ e.stopPropagation(); cur=-1; go(0);} },true);
+document.title = 'Claude Code Recap '+D.year+(D.name?' · '+D.name:'');
+go(0);
+</script>
+</body>
+</html>
