@@ -48,6 +48,10 @@ h1.sm{font-size:36px}
 #nav{position:absolute;inset:0;display:flex;z-index:4}
 #nav div{flex:1}#nav div:first-child{flex:.35}
 .btn{margin-top:22px;display:inline-block;padding:13px 20px;border-radius:99px;background:#fff;color:#111;font-weight:800;font-size:16px;border:0;cursor:pointer;position:relative;z-index:6}
+.btn{pointer-events:auto}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.actions .btn{margin-top:14px;padding:11px 16px;font-size:14px}
+.btn.alt{background:#ffffff26;color:#fff;border:1px solid #ffffff55}
 .pop{animation:pop .6s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .slide.on .rise{animation:rise .6s .1s both}
@@ -178,7 +182,12 @@ slides.push({bg:g('#d97757','#1b1b2f'), html:`
       <div><b>${compact(out)}</b><span>tokens received</span></div>
     </div>
   </div>
-  <div><button class="btn" id="again">↻ Replay</button></div>`});
+  <div class="actions">
+    <button class="btn" data-act="story">⬇ Story image</button>
+    <button class="btn alt" data-act="square">⬇ Square</button>
+    <button class="btn alt" data-act="share" id="shareBtn" style="display:none">Share</button>
+    <button class="btn alt" data-act="again">↻ Replay</button>
+  </div>`});
 
 // render
 const host = $('#slides'), prog = $('#progress'), stage = $('#stage');
@@ -206,7 +215,65 @@ $('#prev').onclick=()=>go(cur-1); $('#next').onclick=()=>go(cur+1);
 addEventListener('keydown',e=>{ if(['ArrowRight',' ','Enter'].includes(e.key)) go(cur+1); if(e.key==='ArrowLeft') go(cur-1); });
 let sx=null; stage.addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
 stage.addEventListener('touchend',e=>{ if(sx==null)return; const d=e.changedTouches[0].clientX-sx; if(Math.abs(d)>50) go(cur+(d<0?1:-1)); sx=null; });
-document.addEventListener('click',e=>{ if(e.target.id==='again'){ e.stopPropagation(); cur=-1; go(0);} },true);
+// ---- shareable image (canvas, no dependencies) ----
+const REPO = 'github.com/JusteAlexisFR/claude-code-recap';
+function wrap(ctx, text, x, y, maxW, lh){
+  let line='', yy=y;
+  for (const w of text.split(' ')){
+    const test = line ? line+' '+w : w;
+    if (ctx.measureText(test).width > maxW && line){ ctx.fillText(line,x,yy); line=w; yy+=lh; } else line=test;
+  }
+  ctx.fillText(line,x,yy); return yy+lh;
+}
+function drawCard(W, H){
+  const c = document.createElement('canvas'); c.width=W; c.height=H; const x = c.getContext('2d');
+  const u = W/1080, cx = W/2, F = '"Segoe UI",system-ui,-apple-system,Roboto,sans-serif';
+  const gr = x.createLinearGradient(0,0,W*.4,H); gr.addColorStop(0,'#d97757'); gr.addColorStop(.55,'#7a2e8f'); gr.addColorStop(1,'#1b1b2f');
+  x.fillStyle = gr; x.fillRect(0,0,W,H);
+  x.fillStyle='#ffffff14'; x.beginPath(); x.arc(W*.9,H*.08,300*u,0,7); x.fill(); x.beginPath(); x.arc(W*.05,H*.95,380*u,0,7); x.fill();
+  x.textAlign='center'; x.fillStyle='#fff';
+  const tall = H > W*1.3, top = tall ? 210*u : 70*u;
+  x.globalAlpha=.85; x.font=`800 ${34*u}px ${F}`; x.fillText('✺  CLAUDE CODE RECAP '+D.year, cx, top); x.globalAlpha=1;
+  if (D.name){ x.globalAlpha=.8; x.font=`600 ${(tall?40:34)*u}px ${F}`; x.fillText(D.name, cx, top+(tall?60:46)*u); x.globalAlpha=1; }
+  let y = top + (tall ? 330*u : 200*u);
+  x.font=`${(tall?230:120)*u}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; x.fillText(D.persona.emoji, cx, y);
+  y += (tall ? 150 : 100)*u;
+  x.font=`900 ${(tall?112:76)*u}px ${F}`;
+  y = wrap(x, D.persona.name, cx, y, W-160*u, (tall?120:84)*u);
+  x.globalAlpha=.88; x.font=`500 ${(tall?42:30)*u}px ${F}`;
+  y = wrap(x, D.persona.text, cx, y+(tall?10:0)*u, W-220*u, (tall?58:42)*u) + (tall?50:10)*u; x.globalAlpha=1;
+  const stats = [[nf(D.active_hours)+' h','active hours'],[nf(D.prompts),'messages'],[D.best_streak+' days','best streak'],[compact(out),'tokens received']];
+  const bw=(W-200*u)/2, bh=(tall?190:116)*u, gap=(tall?24:18)*u, bx=100*u;
+  stats.forEach((s,i)=>{
+    const px=bx+(i%2)*(bw+gap), py=y+Math.floor(i/2)*(bh+gap);
+    x.fillStyle='#00000040'; x.beginPath(); x.roundRect(px,py,bw,bh,28*u); x.fill();
+    x.fillStyle='#fff'; x.font=`900 ${(tall?72:50)*u}px ${F}`; x.fillText(s[0], px+bw/2, py+bh*.55);
+    x.globalAlpha=.75; x.font=`600 ${(tall?28:24)*u}px ${F}`; x.fillText(s[1], px+bw/2, py+bh*.84); x.globalAlpha=1;
+  });
+  y += 2*bh + gap + (tall?70:62)*u;
+  x.globalAlpha=.9; x.font=`600 ${34*u}px ${F}`;
+  const extra = [`Golden hour: ${phLbl}`, D.tools.length?`Top tool: ${D.tools[0][0]}`:null, D.prompt_words>0&&D.filler_total?`${nf(D.filler_total)} filler phrases`:null].filter(Boolean).join('   ·   ');
+  wrap(x, extra, cx, y, W-120*u, 46*u); x.globalAlpha=1;
+  x.globalAlpha=.7; x.font=`600 ${30*u}px ${F}`; x.fillText('Get yours: '+REPO, cx, H-(tall?150:36)*u); x.globalAlpha=1;
+  return c;
+}
+const fileName = k => `claude-code-recap-${D.year}-${k}.png`;
+const toBlob = k => new Promise(r => (k==='square'?drawCard(1080,1080):drawCard(1080,1920)).toBlob(r,'image/png'));
+async function saveCard(k){
+  const b = await toBlob(k), a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = fileName(k); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+async function shareCard(){
+  const b = await toBlob('story'), f = new File([b], fileName('story'), {type:'image/png'});
+  try { await navigator.share({files:[f], title:'My Claude Code Recap '+D.year, text:'My Claude Code Recap '+D.year+' · '+REPO}); } catch(e){}
+}
+try { const probe = new File([''], 'a.png', {type:'image/png'}); if (navigator.canShare && navigator.canShare({files:[probe]})) $('#shareBtn').style.display=''; } catch(e){}
+document.addEventListener('click',e=>{
+  const act = e.target.dataset && e.target.dataset.act; if(!act) return;
+  e.stopPropagation();
+  if (act==='again'){ cur=-1; go(0); } else if (act==='share') shareCard(); else saveCard(act);
+},true);
 document.title = 'Claude Code Recap '+D.year+(D.name?' · '+D.name:'');
 go(0);
 </script>

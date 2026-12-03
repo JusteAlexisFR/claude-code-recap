@@ -35,6 +35,12 @@ python recap.py --year 2027 --name "Your name" --anonymize --merge pc-work.json
 
 The PC you run this on is counted automatically, just add the files from the others.
 
+## Shareable image
+
+The last card has **Story image** (1080×1920) and **Square** (1080×1080) buttons that download a PNG
+of your profile and key numbers, ready to post. On phones that support it, a **Share** button opens
+the native share sheet. The image is drawn in your browser, nothing is uploaded.
+
 ## Filler words
 
 The recap counts polite or padding phrases in your prompts, in English and French: thanks, please,
